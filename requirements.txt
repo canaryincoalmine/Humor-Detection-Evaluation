@@ -1,0 +1,10 @@
+pandas
+scikit-learn
+tqdm
+datasets
+openai
+# Only needed for the local Llama 3.1 8B backend (--llm_backend hf, needs a GPU):
+# torch
+# transformers
+# accelerate
+# bitsandbytes

@@ -10,36 +10,6 @@
     "roc_auc": 0.8206108217224974
   },
   {
-    "dataset": "humor",
-    "model": "LogReg (full test)",
-    "accuracy": 0.937625,
-    "precision": 0.9369913625243397,
-    "recall": 0.93835,
-    "f1": 0.9376701891128931,
-    "n": 40000,
-    "roc_auc": 0.9835982375
-  },
-  {
-    "dataset": "sarcasm->humor",
-    "model": "LogReg (transfer)",
-    "accuracy": 0.49555,
-    "precision": 0.49736608464042614,
-    "recall": 0.8403,
-    "f1": 0.6248745119910764,
-    "n": 40000,
-    "roc_auc": 0.5680119025
-  },
-  {
-    "dataset": "humor->sarcasm",
-    "model": "LogReg (transfer)",
-    "accuracy": 0.49783080260303686,
-    "precision": 0.4976905311778291,
-    "recall": 0.9389978213507625,
-    "f1": 0.6505660377358491,
-    "n": 1844,
-    "roc_auc": 0.4797204458937403
-  },
-  {
     "dataset": "sarcasm",
     "model": "LogReg (LLM subset)",
     "accuracy": 0.768,
@@ -60,6 +30,26 @@
     "roc_auc": 0.8091629466071457
   },
   {
+    "dataset": "sarcasm",
+    "model": "llama-3.3-70b-instruct-fp8-fast zero-shot (API)",
+    "accuracy": 0.754,
+    "precision": 0.6858407079646017,
+    "recall": 0.9337349397590361,
+    "f1": 0.7908163265306123,
+    "n": 1000,
+    "roc_auc": 0.8632298116769869
+  },
+  {
+    "dataset": "humor",
+    "model": "LogReg (full test)",
+    "accuracy": 0.937625,
+    "precision": 0.9369913625243397,
+    "recall": 0.93835,
+    "f1": 0.9376701891128931,
+    "n": 40000,
+    "roc_auc": 0.9835982375
+  },
+  {
     "dataset": "humor",
     "model": "LogReg (LLM subset)",
     "accuracy": 0.926,
@@ -78,5 +68,35 @@
     "f1": 0.814143245693563,
     "n": 1000,
     "roc_auc": 0.8825339999999999
+  },
+  {
+    "dataset": "humor",
+    "model": "llama-3.3-70b-instruct-fp8-fast zero-shot (API)",
+    "accuracy": 0.842,
+    "precision": 0.7928082191780822,
+    "recall": 0.926,
+    "f1": 0.8542435424354243,
+    "n": 1000,
+    "roc_auc": 0.92116
+  },
+  {
+    "dataset": "humor->sarcasm",
+    "model": "LogReg (transfer)",
+    "accuracy": 0.49783080260303686,
+    "precision": 0.4976905311778291,
+    "recall": 0.9389978213507625,
+    "f1": 0.6505660377358491,
+    "n": 1844,
+    "roc_auc": 0.4797204458937403
+  },
+  {
+    "dataset": "sarcasm->humor",
+    "model": "LogReg (transfer)",
+    "accuracy": 0.49555,
+    "precision": 0.49736608464042614,
+    "recall": 0.8403,
+    "f1": 0.6248745119910764,
+    "n": 40000,
+    "roc_auc": 0.5680119025
   }
 ]

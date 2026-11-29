@@ -2,4 +2,7 @@ sarcasm2/
 __pycache__/
 *.pyc
 .vscode/
+.venv/
+.env
 results/llama_preds_*.csv
+results/api_cache_*.jsonl
