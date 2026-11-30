@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -24,9 +25,17 @@ LLM_NAME = "meta-llama/Llama-3.1-8B-Instruct"
 CLOUDFLARE_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 CLOUDFLARE_BASE_URL = "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1"
 
+# All datasets live under data/ (see data/README.md).
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+SARCASM_DIR = os.path.join(DATA_DIR, "sarcasm_v2")
+COLBERT_CSV = os.path.join(DATA_DIR, "colbert", "colbert.csv")
+URFUNNY_CSV = os.path.join(DATA_DIR, "urfunny", "urfunny_clean.csv")
+
 TASK_INSTRUCTIONS = {
     "sarcasm": "Is the following forum post sarcastic?",
-    "humor": "Is the following text meant to be humorous?",
+    "colbert": "Is the following text meant to be humorous?",
+    # Same wording as ColBERT so the two humour datasets are directly comparable.
+    "urfunny": "Is the following text meant to be humorous?",
 }
 
 
@@ -88,18 +97,37 @@ def load_sarcasm(sarcasm_dir, subsets=("GEN", "HYP", "RQ")):
     return df[["text", "label"]]
 
 
-def load_humor(max_rows=None, seed=42):
-    from datasets import load_dataset
+def load_colbert(csv_path=COLBERT_CSV, max_rows=None, seed=42):
+    """ColBERT one-liners. Reads the local copy, downloading it from Hugging Face the first time."""
+    if os.path.exists(csv_path):
+        df = pd.read_csv(csv_path, keep_default_na=False)
+    else:
+        from datasets import load_dataset
 
-    ds = load_dataset("CreativeLang/ColBERT_Humor_Detection", split="train")
-    df = ds.to_pandas()[["text", "humor"]].rename(columns={"humor": "label"})
+        df = load_dataset("CreativeLang/ColBERT_Humor_Detection", split="train").to_pandas()
+        os.makedirs(os.path.dirname(csv_path), exist_ok=True)
+        df.to_csv(csv_path, index=False)
+    df = df[["text", "humor"]].rename(columns={"humor": "label"})
     df["label"] = df["label"].astype(int)
     if max_rows and len(df) > max_rows:
         df = df.sample(max_rows, random_state=seed).reset_index(drop=True)
     return df
 
 
+def load_urfunny(csv_path=URFUNNY_CSV):
+    """UR-FUNNY punchlines (TED talks), cleaned by prepare_urfunny.py.
+
+    Keeps the official train/valid/test split in the "split" column."""
+    df = pd.read_csv(csv_path, keep_default_na=False)
+    df["label"] = df["label"].astype(int)
+    return df[["text", "label", "split"]]
+
+
 def split(df, seed=42, test_size=0.2):
+    """Random stratified split, or the dataset's own split if it has a "split" column
+    (UR-FUNNY: train on "train", test on "test"; "valid" is kept for fine-tuning)."""
+    if "split" in df.columns:
+        return df[df["split"] == "train"], df[df["split"] == "test"]
     return train_test_split(df, test_size=test_size, stratify=df["label"], random_state=seed)
 
 
@@ -136,9 +164,9 @@ def eval_lr(model, df):
 
 # Llama 3.1 8B zero-shot (Yes/No logit scoring)
 class LlamaClassifier:
-    def __init__(self, model_name=LLM_NAME, load_in_4bit=False):
+    def __init__(self, model_name=LLM_NAME, load_in_4bit=False, label=None):
         import torch
-        from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+        from transformers import AutoModel, AutoTokenizer, BitsAndBytesConfig
 
         self.torch = torch
         self.tok = AutoTokenizer.from_pretrained(model_name)
@@ -146,7 +174,10 @@ class LlamaClassifier:
         if self.tok.pad_token is None:
             self.tok.pad_token = self.tok.eos_token
 
-        kwargs = {"device_map": "auto"}
+        # Only the Yes/No rows of the output layer (lm_head) are needed. So the model is
+        # loaded without lm_head (128k x 4096, ~1 GB) and just those two rows are read from
+        # the checkpoint. Same scores as full logits, but the 4-bit model fits in ~5 GB VRAM.
+        kwargs = {"device_map": {"": 0}}
         if load_in_4bit:
             kwargs["quantization_config"] = BitsAndBytesConfig(
                 load_in_4bit=True,
@@ -154,22 +185,46 @@ class LlamaClassifier:
                 bnb_4bit_quant_type="nf4",
             )
         else:
-            kwargs["torch_dtype"] = torch.bfloat16
-        self.model = AutoModelForCausalLM.from_pretrained(model_name, **kwargs).eval()
+            kwargs["dtype"] = torch.bfloat16
+        self.model = AutoModel.from_pretrained(model_name, **kwargs).eval()
 
         self.yes_id = self.tok.encode("Yes", add_special_tokens=False)[0]
         self.no_id = self.tok.encode("No", add_special_tokens=False)[0]
+        self.yes_no_w = self._output_rows(model_name, [self.yes_id, self.no_id])
 
-    label = "Llama-3.1-8B zero-shot"
-    pred_suffix = ""
+        # Default label/file names match the original zero-shot run; other models
+        # (e.g. the fine-tuned one) get their own results row and predictions file.
+        self.label = label or "Llama-3.1-8B zero-shot"
+        self.pred_suffix = "" if not label else "_" + re.sub(r"[^a-z0-9.]+", "-", label.lower()).strip("-")
 
     def _prompt(self, instruction, text):
         messages = build_messages(instruction, text)
         return self.tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
 
+    def _output_rows(self, model_name, token_ids):
+        """Rows of lm_head.weight for token_ids, read straight from the safetensors files."""
+        from safetensors import safe_open
+        from transformers.utils import cached_file
+
+        if getattr(self.model.config, "tie_word_embeddings", False):
+            w = self.model.get_input_embeddings().weight[token_ids]
+        else:
+            index = cached_file(model_name, "model.safetensors.index.json",
+                                _raise_exceptions_for_missing_entries=False)
+            if index:
+                with open(index) as f:
+                    shard = json.load(f)["weight_map"]["lm_head.weight"]
+                path = cached_file(model_name, shard)
+            else:
+                path = cached_file(model_name, "model.safetensors")
+            with safe_open(path, framework="pt") as f:
+                sl = f.get_slice("lm_head.weight")
+                w = self.torch.cat([sl[i : i + 1] for i in token_ids])
+        return w.detach().float().to(self._device)
+
     @property
     def _device(self):
-        return next(self.model.parameters()).device
+        return self.model.get_input_embeddings().weight.device
 
     def score(self, texts, instruction, batch_size=16):
         """Returns logit(Yes) - logit(No) per text. >0 means predicted positive."""
@@ -180,8 +235,9 @@ class LlamaClassifier:
             enc = self.tok(batch, return_tensors="pt", padding=True, add_special_tokens=False)
             enc = {k: v.to(self._device) for k, v in enc.items()}
             with torch.no_grad():
-                logits = self.model(**enc).logits[:, -1, :].float()
-            scores.extend((logits[:, self.yes_id] - logits[:, self.no_id]).cpu().tolist())
+                hidden = self.model(**enc).last_hidden_state[:, -1, :].float()
+                logits = hidden @ self.yes_no_w.T  # columns: Yes, No
+            scores.extend((logits[:, 0] - logits[:, 1]).cpu().tolist())
         return np.array(scores)
 
 
@@ -284,13 +340,15 @@ class ApiLlamaClassifier:
 
 
 def sort_results(df):
-    """Stable table order: per dataset, LogReg rows first, then LLMs (8B before 70B)."""
-    ds_order = {"sarcasm": 0, "humor": 1}
+    """Stable table order: per dataset, LogReg rows first, then 8B zero-shot, 8B fine-tuned, 70B."""
+    ds_order = {"sarcasm": 0, "colbert": 1, "urfunny": 2}
     lr_order = ["LogReg (full test)", "LogReg (LLM subset)", "LogReg (transfer)"]
 
     def row_key(r):
         m = r["model"]
-        rank = (0, lr_order.index(m)) if m in lr_order else (1, 0 if "8b" in m.lower() else 1)
+        ml = m.lower()
+        llm_rank = 0 if "8b" in ml and "zero-shot" in ml else 1 if "8b" in ml else 2
+        rank = (0, lr_order.index(m)) if m in lr_order else (1, llm_rank)
         return (ds_order.get(r["dataset"], 2), r["dataset"], rank)
 
     return df.loc[df.apply(row_key, axis=1).sort_values().index].reset_index(drop=True)
@@ -299,12 +357,22 @@ def sort_results(df):
 # Main
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sarcasm_dir", help="Path to cloned soraby/sarcasm2 repo")
+    ap.add_argument("--sarcasm_dir", default=SARCASM_DIR, help="Folder with the Sarcasm V2 CSVs")
     ap.add_argument("--sarcasm_subsets", nargs="+", default=["GEN", "HYP", "RQ"])
-    ap.add_argument("--humor_max_rows", type=int, default=None, help="Subsample humor data (200k total)")
+    ap.add_argument("--colbert_csv", default=COLBERT_CSV, help="Local copy of ColBERT")
+    ap.add_argument("--colbert_max_rows", type=int, default=None, help="Subsample ColBERT (200k total)")
+    ap.add_argument("--urfunny_csv", default=URFUNNY_CSV,
+                    help="Cleaned UR-FUNNY CSV from prepare_urfunny.py")
+    ap.add_argument("--llm_datasets", nargs="+", default=None,
+                    help="Only run the LLM on these datasets, e.g. --llm_datasets urfunny "
+                         "(default: all). LogReg always runs on all datasets.")
     ap.add_argument("--max_llm_samples", type=int, default=1000, help="Test examples per dataset for Llama")
     ap.add_argument("--batch_size", type=int, default=16)
     ap.add_argument("--load_in_4bit", action="store_true")
+    ap.add_argument("--hf_model", default=LLM_NAME,
+                    help="HF model name or local folder for --llm_backend hf (e.g. the fine-tuned model)")
+    ap.add_argument("--hf_label", default=None,
+                    help='Name of this model in results.csv, e.g. "Llama-3.1-8B fine-tuned (ColBERT)"')
     ap.add_argument("--skip_llm", action="store_true")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out_dir", default="results")
@@ -322,17 +390,19 @@ def main():
         print("model:", llm.model)
         for text in ["I told my wife she was drawing her eyebrows too high. She looked surprised.",
                      "The city council approved the new budget on Tuesday."]:
-            r = llm.query(TASK_INSTRUCTIONS["humor"], text)
+            r = llm.query(TASK_INSTRUCTIONS["colbert"], text)
             top5 = ", ".join(f"{t!r}:{lp:.2f}" for t, lp in r["top"][:5])
             print(f"{text}\n  answer={r['answer']!r} score={r['score']:.2f} top5=[{top5}]")
         return
-    if not args.sarcasm_dir:
-        ap.error("--sarcasm_dir is required")
-
     datasets = {
         "sarcasm": load_sarcasm(args.sarcasm_dir, tuple(args.sarcasm_subsets)),
-        "humor": load_humor(args.humor_max_rows, args.seed),
+        "colbert": load_colbert(args.colbert_csv, args.colbert_max_rows, args.seed),
     }
+    if os.path.exists(args.urfunny_csv):
+        datasets["urfunny"] = load_urfunny(args.urfunny_csv)
+    else:
+        print(f"NOTE: {args.urfunny_csv} not found, skipping UR-FUNNY "
+              "(run prepare_urfunny.py first)")
 
     splits, lr_models, rows = {}, {}, []
     for name, df in datasets.items():
@@ -356,8 +426,10 @@ def main():
         if args.llm_backend == "cloudflare":
             llm = ApiLlamaClassifier(args.api_model, workers=args.workers, cache_dir=args.out_dir)
         else:
-            llm = LlamaClassifier(load_in_4bit=args.load_in_4bit)
+            llm = LlamaClassifier(args.hf_model, load_in_4bit=args.load_in_4bit, label=args.hf_label)
         for name, (_, test_df) in splits.items():
+            if args.llm_datasets and name not in args.llm_datasets:
+                continue
             sub = test_df
             if len(sub) > args.max_llm_samples:
                 sub, _ = train_test_split(

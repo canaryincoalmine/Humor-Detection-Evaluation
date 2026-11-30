@@ -1,4 +1,5 @@
-sarcasm2/
+data/sarcasm_v2/
+data/colbert/
 __pycache__/
 *.pyc
 .vscode/
@@ -6,3 +7,8 @@ __pycache__/
 .env
 results/llama_preds_*.csv
 results/api_cache_*.jsonl
+*.pkl
+finetune/*.jsonl
+finetune/*.tar.zst*
+models/
+report/report.zip

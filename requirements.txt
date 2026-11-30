@@ -3,8 +3,11 @@ scikit-learn
 tqdm
 datasets
 openai
-# Only needed for the local Llama 3.1 8B backend (--llm_backend hf, needs a GPU):
+# Only needed for the local Llama 3.1 8B backend (--llm_backend hf, needs a GPU).
+# Llama 3.1 is gated: accept the license on Hugging Face, then run `hf auth login`.
 # torch
 # transformers
 # accelerate
 # bitsandbytes
+# Only needed to fine-tune on Together AI (finetune_together.py, needs TOGETHER_API_KEY in .env):
+# together

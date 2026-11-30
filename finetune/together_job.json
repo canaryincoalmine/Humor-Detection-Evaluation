@@ -1,0 +1,8 @@
+{
+  "job_id": "ft-d3c4c61e-33e9",
+  "train_file": "file-8c01ab51-e7a5-479e-a087-3f865e637a5c",
+  "valid_file": "file-46770d88-368f-47bd-b0d1-8f9be1a92d47",
+  "base_model": "meta-llama/Meta-Llama-3.1-8B-Instruct-Reference",
+  "epochs": 2,
+  "lr": 0.0002
+}
