@@ -11,4 +11,3 @@ results/api_cache_*.jsonl
 finetune/*.jsonl
 finetune/*.tar.zst*
 models/
-report/report.zip

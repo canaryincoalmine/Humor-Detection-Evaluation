@@ -31,6 +31,16 @@
   },
   {
     "dataset": "sarcasm",
+    "model": "Llama-3.1-8B fine-tuned (ColBERT)",
+    "accuracy": 0.502,
+    "precision": 0.5,
+    "recall": 0.9879518072289156,
+    "f1": 0.6639676113360324,
+    "n": 1000,
+    "roc_auc": 0.7287436598985584
+  },
+  {
+    "dataset": "sarcasm",
     "model": "llama-3.3-70b-instruct-fp8-fast zero-shot (API)",
     "accuracy": 0.754,
     "precision": 0.6858407079646017,
@@ -40,7 +50,7 @@
     "roc_auc": 0.8632298116769869
   },
   {
-    "dataset": "humor",
+    "dataset": "colbert",
     "model": "LogReg (full test)",
     "accuracy": 0.937625,
     "precision": 0.9369913625243397,
@@ -50,7 +60,7 @@
     "roc_auc": 0.9835982375
   },
   {
-    "dataset": "humor",
+    "dataset": "colbert",
     "model": "LogReg (LLM subset)",
     "accuracy": 0.926,
     "precision": 0.9311740890688259,
@@ -60,7 +70,7 @@
     "roc_auc": 0.9799199999999999
   },
   {
-    "dataset": "humor",
+    "dataset": "colbert",
     "model": "Llama-3.1-8B zero-shot",
     "accuracy": 0.795,
     "precision": 0.7446102819237148,
@@ -70,7 +80,17 @@
     "roc_auc": 0.8825339999999999
   },
   {
-    "dataset": "humor",
+    "dataset": "colbert",
+    "model": "Llama-3.1-8B fine-tuned (ColBERT)",
+    "accuracy": 0.996,
+    "precision": 0.996,
+    "recall": 0.996,
+    "f1": 0.996,
+    "n": 1000,
+    "roc_auc": 0.999744
+  },
+  {
+    "dataset": "colbert",
     "model": "llama-3.3-70b-instruct-fp8-fast zero-shot (API)",
     "accuracy": 0.842,
     "precision": 0.7928082191780822,
@@ -80,7 +100,7 @@
     "roc_auc": 0.92116
   },
   {
-    "dataset": "humor->sarcasm",
+    "dataset": "colbert->sarcasm",
     "model": "LogReg (transfer)",
     "accuracy": 0.49783080260303686,
     "precision": 0.4976905311778291,
@@ -90,7 +110,17 @@
     "roc_auc": 0.4797204458937403
   },
   {
-    "dataset": "sarcasm->humor",
+    "dataset": "colbert->urfunny",
+    "model": "LogReg (transfer)",
+    "accuracy": 0.5264187866927593,
+    "precision": 0.5116883116883116,
+    "recall": 0.7848605577689243,
+    "f1": 0.6194968553459119,
+    "n": 1022,
+    "roc_auc": 0.5816120134845234
+  },
+  {
+    "dataset": "sarcasm->colbert",
     "model": "LogReg (transfer)",
     "accuracy": 0.49555,
     "precision": 0.49736608464042614,
@@ -98,5 +128,85 @@
     "f1": 0.6248745119910764,
     "n": 40000,
     "roc_auc": 0.5680119025
+  },
+  {
+    "dataset": "sarcasm->urfunny",
+    "model": "LogReg (transfer)",
+    "accuracy": 0.5450097847358122,
+    "precision": 0.5307820299500832,
+    "recall": 0.6354581673306773,
+    "f1": 0.5784224841341795,
+    "n": 1022,
+    "roc_auc": 0.5619177137603432
+  },
+  {
+    "dataset": "urfunny",
+    "model": "LogReg (full test)",
+    "accuracy": 0.6193737769080235,
+    "precision": 0.6155419222903885,
+    "recall": 0.599601593625498,
+    "f1": 0.6074672048435923,
+    "n": 1022,
+    "roc_auc": 0.6598069261415875
+  },
+  {
+    "dataset": "urfunny",
+    "model": "LogReg (LLM subset)",
+    "accuracy": 0.617,
+    "precision": 0.6120331950207469,
+    "recall": 0.6008146639511202,
+    "f1": 0.6063720452209661,
+    "n": 1000,
+    "roc_auc": 0.6572449473629456
+  },
+  {
+    "dataset": "urfunny",
+    "model": "Llama-3.1-8B zero-shot",
+    "accuracy": 0.683,
+    "precision": 0.7289473684210527,
+    "recall": 0.5641547861507128,
+    "f1": 0.6360505166475315,
+    "n": 1000,
+    "roc_auc": 0.7535521508968905
+  },
+  {
+    "dataset": "urfunny",
+    "model": "Llama-3.1-8B fine-tuned (ColBERT)",
+    "accuracy": 0.585,
+    "precision": 0.5563798219584569,
+    "recall": 0.7637474541751528,
+    "f1": 0.6437768240343348,
+    "n": 1000,
+    "roc_auc": 0.6649634481572029
+  },
+  {
+    "dataset": "urfunny",
+    "model": "llama-3.3-70b-instruct-fp8-fast zero-shot (API)",
+    "accuracy": 0.683,
+    "precision": 0.797945205479452,
+    "recall": 0.4745417515274949,
+    "f1": 0.5951468710089399,
+    "n": 1000,
+    "roc_auc": 0.7919285848614951
+  },
+  {
+    "dataset": "urfunny->colbert",
+    "model": "LogReg (transfer)",
+    "accuracy": 0.656425,
+    "precision": 0.6372088943467392,
+    "recall": 0.72645,
+    "f1": 0.6789093712763721,
+    "n": 40000,
+    "roc_auc": 0.72568648
+  },
+  {
+    "dataset": "urfunny->sarcasm",
+    "model": "LogReg (transfer)",
+    "accuracy": 0.5878524945770065,
+    "precision": 0.5676369863013698,
+    "recall": 0.7222222222222222,
+    "f1": 0.6356663470757431,
+    "n": 1844,
+    "roc_auc": 0.6416463153535952
   }
 ]
