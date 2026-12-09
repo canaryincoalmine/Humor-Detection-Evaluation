@@ -41,6 +41,16 @@
   },
   {
     "dataset": "sarcasm",
+    "model": "Llama-3.1-8B fine-tuned (UR-FUNNY)",
+    "accuracy": 0.629,
+    "precision": 0.5749704840613932,
+    "recall": 0.9779116465863453,
+    "f1": 0.7241635687732342,
+    "n": 1000,
+    "roc_auc": 0.8294372709963359
+  },
+  {
+    "dataset": "sarcasm",
     "model": "llama-3.3-70b-instruct-fp8-fast zero-shot (API)",
     "accuracy": 0.754,
     "precision": 0.6858407079646017,
@@ -88,6 +98,16 @@
     "f1": 0.996,
     "n": 1000,
     "roc_auc": 0.999744
+  },
+  {
+    "dataset": "colbert",
+    "model": "Llama-3.1-8B fine-tuned (UR-FUNNY)",
+    "accuracy": 0.752,
+    "precision": 0.6716621253405994,
+    "recall": 0.986,
+    "f1": 0.7990275526742301,
+    "n": 1000,
+    "roc_auc": 0.926156
   },
   {
     "dataset": "colbert",
@@ -178,6 +198,16 @@
     "f1": 0.6437768240343348,
     "n": 1000,
     "roc_auc": 0.6649634481572029
+  },
+  {
+    "dataset": "urfunny",
+    "model": "Llama-3.1-8B fine-tuned (UR-FUNNY)",
+    "accuracy": 0.738,
+    "precision": 0.6991304347826087,
+    "recall": 0.8187372708757638,
+    "f1": 0.7542213883677298,
+    "n": 1000,
+    "roc_auc": 0.8233187552767096
   },
   {
     "dataset": "urfunny",
